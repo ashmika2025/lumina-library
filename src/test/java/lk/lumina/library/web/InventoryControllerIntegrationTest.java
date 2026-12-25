@@ -281,8 +281,11 @@ class InventoryControllerIntegrationTest {
     @Test
     @WithMockUser(username = "inventory@lumina.lk", roles = "LIBRARY_ASSISTANT")
     void newCatalogueBookCreationAndSelectionInInventory() throws Exception {
-        // 1. Verify Library Assistant can access /catalog/manage/new
-        mvc.perform(get("/catalog/manage/new"))
+        // Assistants can add physical copies, but only a head librarian can create titles.
+        mvc.perform(get("/catalog/manage/new")).andExpect(status().isForbidden());
+        var librarian = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+                .user("head@lumina.lk").roles("HEAD_LIBRARIAN");
+        mvc.perform(get("/catalog/manage/new").with(librarian))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Bibliographic details")));
 
@@ -290,7 +293,7 @@ class InventoryControllerIntegrationTest {
         String uniqueIsbn = "978" + (System.currentTimeMillis() % 10000000000L);
         String title = "New Inventory Test Title " + System.currentTimeMillis();
 
-        mvc.perform(post("/catalog/manage/save")
+        mvc.perform(post("/catalog/manage/save").with(librarian)
                         .with(csrf())
                         .param("isbn", uniqueIsbn)
                         .param("title", title)
