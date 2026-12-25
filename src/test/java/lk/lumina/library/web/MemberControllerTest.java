@@ -18,7 +18,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest
+// Keep borrowing fixtures independent of other test suites and local demo data.
+@org.springframework.transaction.annotation.Transactional
+@SpringBootTest(properties = {
+    "spring.datasource.url=jdbc:h2:mem:memberflows;MODE=MSSQLServer;DB_CLOSE_DELAY=-1",
+    "spring.jpa.hibernate.ddl-auto=create-drop"
+})
 @AutoConfigureMockMvc
 class MemberControllerTest {
 
