@@ -1,0 +1,41 @@
+name: Application check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['src/**', 'pom.xml', '.github/workflows/main.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      SPRING_PROFILES_ACTIVE: demo
+      OPEN_BROWSER: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build and run tests
+        run: mvn -B -ntp clean verify
+      - name: Start application and verify HTML
+        run: |
+          set -eu
+          java -jar target/*.jar --server.address=127.0.0.1 --server.port=8097 > "$RUNNER_TEMP/startup.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in {1..90}; do
+            kill -0 "$pid" 2>/dev/null || break
+            if curl -fsL --max-time 4 http://127.0.0.1:8097/ -o "$RUNNER_TEMP/page" && grep -qi '<html' "$RUNNER_TEMP/page"; then
+              echo "Application returned HTML"
+              exit 0
+            fi
+            sleep 1
+          done
+          grep -E 'Exception|Caused by|APPLICATION FAILED' "$RUNNER_TEMP/startup.log" | tail -12 || true
+          exit 1
